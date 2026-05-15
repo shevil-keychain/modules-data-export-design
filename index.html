@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Export Async — Dev Handoff</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ── Design tokens ── */
+    :root {
+      --pookie-yellow: #ffec44;
+      --pookie-yellow-alt: #ffda44;
+      --gray-50:  #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-150: #ebebe8;
+      --gray-200: #e8e8eb;
+      --gray-300: #d1d5db;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+      --yellow-100: #fef9c3;
+      --yellow-text: #92400e;
+      --blue-100: #dbeafe;
+      --blue-700: #1d4ed8;
+      --blue-keychain: #047aff;
+      --purple-100: #f3e8ff;
+      --purple-700: #7e22ce;
+      --green-100: #d1fae5;
+      --green-600: #16a34a;
+      --fg:        #111827;
+      --fg-muted:  #4b5563;
+      --fg-subtle: #6b7280;
+      --border:    #e8e8eb;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-sm: 0 1px 3px rgba(16,24,40,.10), 0 1px 2px -1px rgba(16,24,40,.06);
+      --shadow-toast: 0 4px 20px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      background: #f0eee9;
+      color: var(--fg);
+    }
+
+    /* ── Canvas wrapper ── */
+    .dc-canvas {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 64px 48px;
+      gap: 48px;
+    }
+    .dc-canvas-header {
+      text-align: center;
+    }
+    .dc-canvas-title {
+      font: 700 20px/28px var(--font-sans);
+      color: var(--gray-800);
+    }
+    .dc-canvas-subtitle {
+      font: 400 14px/20px var(--font-sans);
+      color: var(--fg-muted);
+      margin-top: 4px;
+    }
+
+    .dc-artboard {
+      background: transparent;
+    }
+    .dc-artboard-label {
+      font: 500 12px/16px var(--font-sans);
+      color: rgba(60,50,40,.65);
+      margin-bottom: 10px;
+      letter-spacing: 0.01em;
+    }
+    .dc-artboard-frame {
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dc-artboards-row {
+      display: flex;
+      gap: 32px;
+      align-items: flex-start;
+    }
+
+    /* ── Page scaffold ── */
+    .kc-page {
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .kc-page-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 12px;
+    }
+    .kc-page-title {
+      font: 600 22px/28px var(--font-sans);
+      color: var(--fg);
+    }
+    .kc-page-actions { display: flex; gap: 12px; align-items: center; }
+
+    /* ── Buttons ── */
+    .kc-btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 40px; padding: 0 16px;
+      background: var(--pookie-yellow); color: #000;
+      border: 1px solid rgba(0,0,0,.06); border-radius: 6px;
+      font: 700 14px/20px var(--font-sans); cursor: pointer;
+    }
+    .kc-btn-primary:hover { background: var(--pookie-yellow-alt); }
+
+    .kc-btn-outline {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 40px; padding: 0 16px;
+      background: #fff; color: var(--fg);
+      border: 1px solid var(--gray-300); border-radius: 6px;
+      font: 500 14px/20px var(--font-sans); cursor: pointer;
+    }
+    .kc-btn-outline:hover { background: var(--gray-50); }
+
+    .kc-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 40px; padding: 0 14px;
+      background: #fff; color: var(--fg);
+      border: 1px solid var(--gray-300); border-radius: 6px;
+      font: 500 14px/20px var(--font-sans); cursor: pointer;
+      white-space: nowrap;
+    }
+    .kc-btn:hover { background: var(--gray-50); }
+
+    .kc-cta {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 40px; padding: 0 14px;
+      background: var(--pookie-yellow); color: #000;
+      border: 1px solid rgba(0,0,0,.06); border-radius: 6px;
+      font: 700 14px/20px var(--font-sans); cursor: pointer;
+      white-space: nowrap;
+    }
+    .kc-cta:hover { background: var(--pookie-yellow-alt); }
+    .kc-cta.is-disabled { opacity: .4; cursor: not-allowed; }
+
+    .kc-icon-btn {
+      width: 40px; height: 40px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #fff; color: var(--fg-muted);
+      border: 1px solid var(--gray-300); border-radius: 6px;
+      cursor: pointer;
+    }
+    .kc-icon-btn:hover { background: var(--gray-50); color: var(--fg); }
+
+    /* ── Toolbar ── */
+    .kc-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      border-top: 1px solid var(--gray-150);
+      border-bottom: 1px solid var(--gray-150);
+      gap: 12px;
+    }
+    .kc-toolbar-right {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .kc-search {
+      display: flex; align-items: center; gap: 8px;
+      height: 40px; padding: 0 14px;
+      background: var(--gray-50); border: 1px solid var(--gray-200);
+      border-radius: 6px; color: var(--fg-muted);
+      font: 400 14px/20px var(--font-sans);
+      min-width: 220px;
+    }
+    .kc-sort {
+      display: flex; align-items: center; gap: 8px;
+      font: 400 14px/20px var(--font-sans); color: var(--fg-muted);
+    }
+    .kc-sort-select {
+      display: inline-flex; align-items: center; gap: 4px;
+      font: 500 14px/20px var(--font-sans); color: var(--fg);
+    }
+
+    /* ── Table ── */
+    .kc-table {
+      width: 100%; border-collapse: collapse;
+      font: 400 14px/20px var(--font-sans);
+    }
+    .kc-table th {
+      text-align: left; font: 500 13px/18px var(--font-sans);
+      color: var(--fg-muted); padding: 14px 24px;
+      background: #fff; border-bottom: 1px solid var(--gray-150);
+    }
+    .kc-table td {
+      padding: 16px 24px; border-bottom: 1px solid var(--gray-150);
+      color: var(--fg); vertical-align: top;
+    }
+    .kc-table td.muted { color: var(--fg-muted); }
+    .kc-cell-sub {
+      font: 400 13px/18px var(--font-sans); color: var(--fg-muted); margin-top: 2px;
+    }
+
+    .kc-statuspill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 10px; border-radius: 100px;
+      font: 500 13px/18px var(--font-sans);
+    }
+    .kc-statuspill .dot { width: 6px; height: 6px; border-radius: 100px; background: currentColor; }
+    .kc-statuspill.in-progress { background: var(--yellow-100); color: var(--yellow-text); }
+    .kc-statuspill.created     { background: var(--blue-100);   color: var(--blue-700); }
+    .kc-statuspill.scheduled   { background: var(--purple-100); color: var(--purple-700); }
+
+    /* ── Export button (simple, no caret) ── */
+    .kc-export-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 40px; padding: 0 16px;
+      background: #fff; color: var(--fg);
+      border: 1px solid var(--gray-300); border-radius: 6px;
+      font: 500 14px/20px var(--font-sans); cursor: pointer;
+      white-space: nowrap;
+    }
+    .kc-export-btn:hover { background: var(--gray-50); }
+    .kc-export-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* ── Spinner ── */
+    @keyframes ds-spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    .kc-spinner {
+      width: 16px; height: 16px; flex-shrink: 0;
+      border: 2px solid var(--gray-300);
+      border-top-color: var(--gray-700);
+      border-radius: 50%;
+      animation: ds-spin 0.8s linear infinite;
+      display: inline-block;
+    }
+
+    /* ── DS08 Toasts ── */
+    .kc-ds-toast {
+      width: 400px;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid rgba(0,0,0,.08);
+      box-shadow: var(--shadow-toast);
+      overflow: hidden;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .kc-ds-toast-inner {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 14px 14px 14px 16px;
+    }
+    .kc-ds-toast-icon-wrap {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      padding-top: 2px;
+    }
+    .kc-ds-toast-body { flex: 1 1 0; min-width: 0; padding-top: 1px; }
+    .kc-ds-toast-title {
+      font: 600 15px/20px var(--font-sans); color: var(--fg);
+    }
+    .kc-ds-toast-desc {
+      font: 400 13px/18px var(--font-sans); color: var(--fg-muted);
+      margin-top: 2px; overflow-wrap: break-word; word-break: normal;
+    }
+    .kc-ds-toast-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .kc-ds-toast-close {
+      width: 28px; height: 28px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 6px;
+      cursor: pointer; color: var(--fg-muted); transition: background 120ms ease-out;
+    }
+    .kc-ds-toast-close:hover { background: var(--gray-100); }
+
+    /* ── Toast stack (top-right of page) ── */
+    .kc-toast-stack {
+      position: absolute; top: 20px; right: 20px; z-index: 30;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    /* ── macOS Save Sheet ── */
+    .kc-mac-backdrop {
+      position: absolute; inset: 0; z-index: 50;
+      background: rgba(0,0,0,.25);
+      display: flex; align-items: flex-start; justify-content: center;
+      padding-top: 60px;
+    }
+    .kc-mac-sheet {
+      width: 620px; background: #ececec;
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+      font: 13px/18px -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .kc-mac-titlebar {
+      height: 38px; background: #d9d9d9;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; border-bottom: 1px solid #b8b8b8;
+    }
+    .kc-mac-lights { display: flex; gap: 8px; }
+    .kc-mac-lights span {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #ff5f57;
+    }
+    .kc-mac-lights span:nth-child(2) { background: #febc2e; }
+    .kc-mac-lights span:nth-child(3) { background: #28c840; }
+    .kc-mac-title { font: 500 13px/18px -apple-system, BlinkMacSystemFont, sans-serif; color: #333; }
+    .kc-mac-finder { display: flex; height: 200px; border-bottom: 1px solid #b8b8b8; }
+    .kc-mac-sidebar {
+      width: 150px; background: #e2e2e2; border-right: 1px solid #b8b8b8;
+      padding: 8px 0; flex-shrink: 0;
+    }
+    .kc-mac-sb-heading {
+      font: 600 10px/14px -apple-system, sans-serif; color: #888;
+      text-transform: uppercase; letter-spacing: .06em;
+      padding: 8px 12px 4px;
+    }
+    .kc-mac-sb-item {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 12px; font: 400 13px/18px -apple-system, sans-serif;
+      color: #333; cursor: pointer; border-radius: 4px;
+    }
+    .kc-mac-sb-item.is-active { background: #007aff; color: #fff; }
+    .kc-mac-sb-glyph {
+      width: 16px; height: 16px; border-radius: 4px; background: #aaa; flex-shrink: 0;
+    }
+    .kc-mac-sb-glyph.purple { background: #bf5af2; }
+    .kc-mac-sb-glyph.gray { background: #8e8e93; }
+    .kc-mac-sb-glyph.red { background: #ff3b30; }
+    .kc-mac-filearea { flex: 1; overflow-y: auto; padding: 4px 0; }
+    .kc-mac-filerow {
+      display: grid; grid-template-columns: 20px 1fr auto;
+      align-items: center; gap: 8px;
+      padding: 5px 12px; font: 400 13px/18px -apple-system, sans-serif; color: #333;
+    }
+    .kc-mac-filerow.is-muted { color: #999; }
+    .kc-mac-folder-icon {
+      width: 18px; height: 14px; background: #4a9ff5;
+      border-radius: 2px; display: block;
+    }
+    .kc-mac-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+    .kc-mac-row {
+      display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px;
+    }
+    .kc-mac-label { font: 400 13px/18px -apple-system, sans-serif; color: #555; text-align: right; }
+    .kc-mac-input {
+      height: 26px; padding: 0 8px;
+      background: #fff; border: 1px solid #b8b8b8; border-radius: 4px;
+      font: 400 13px/18px -apple-system, sans-serif; color: #111;
+      outline: none; width: 100%;
+    }
+    .kc-mac-input:focus { border-color: #007aff; box-shadow: 0 0 0 3px rgba(0,122,255,.25); }
+    .kc-mac-select {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 26px; padding: 0 8px;
+      background: #fff; border: 1px solid #b8b8b8; border-radius: 4px;
+      font: 400 13px/18px -apple-system, sans-serif; cursor: pointer;
+    }
+    .kc-mac-folder { display: flex; align-items: center; gap: 6px; }
+    .kc-mac-chev { color: #888; }
+    .kc-mac-footer {
+      display: flex; justify-content: flex-end; gap: 8px;
+      padding: 12px 16px; border-top: 1px solid #b8b8b8;
+    }
+    .kc-mac-btn {
+      height: 28px; padding: 0 16px;
+      background: linear-gradient(180deg, #fff 0%, #e8e8e8 100%);
+      border: 1px solid #999; border-radius: 6px;
+      font: 400 13px/18px -apple-system, sans-serif; color: #111; cursor: pointer;
+    }
+    .kc-mac-btn.is-default {
+      background: linear-gradient(180deg, #4da2ff 0%, #007aff 100%);
+      border-color: #0062cc; color: #fff;
+    }
+
+    /* ── Static toast reference strip ── */
+    .toast-strip {
+      display: flex; gap: 24px; align-items: flex-start;
+      flex-wrap: wrap; justify-content: center;
+    }
+    .toast-strip-item { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+    .toast-strip-label {
+      font: 500 11px/14px var(--font-sans);
+      letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    /* ── Icons ── */
+    const IcoDownload = ({ size = 16, stroke = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 4v11" />
+        <path d="M8.5 11.5L12 15l3.5-3.5" />
+        <path d="M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
+      </svg>
+    );
+
+    const IcoClose = ({ size = 14 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    );
+
+    const IcoBell = ({ size = 24, stroke = "#000" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      </svg>
+    );
+
+    const IcoCircleCheck = ({ size = 28 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="#16a34a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+
+    const IcoPlus = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    );
+
+    const IcoChev = ({ size = 14 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    );
+
+    const IcoSearch = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M21 21l-4.3-4.3" />
+      </svg>
+    );
+
+    const IcoFilter = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 6h16M7 12h10M10 18h4" />
+      </svg>
+    );
+
+    const IcoColumns = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16M15 4v16" />
+      </svg>
+    );
+
+    const IcoSwap = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 5v14M5 12l7 7 7-7" />
+      </svg>
+    );
+
+    /* ── Sample table data ── */
+    const ROWS = [
+      { num: 'WORK-20260514-159', product: 'Crispy Baby Bread',                qty: '1 lb',               status: 'in-progress', statusText: 'In Progress', due: '—',            cust: '—',               csub: '',                    created: 'May 14, 2026' },
+      { num: 'WORK-20260513-158', product: 'Crispy Baby Bread',                qty: '1 lb',               status: 'in-progress', statusText: 'In Progress', due: '—',            cust: '—',               csub: '',                    created: 'May 13, 2026' },
+      { num: 'WORK-20260513-157', product: 'Red Bull Energy Drink, 12 Fl Oz 2',qty: '435,312 oz',         status: 'created',     statusText: 'Created',     due: '—',            cust: '—',               csub: '',                    created: 'May 13, 2026' },
+      { num: 'WORK-20260513-156', product: 'Orange Juice',                     qty: '12 kg',              status: 'created',     statusText: 'Created',     due: '—',            cust: '—',               csub: '',                    created: 'May 13, 2026' },
+      { num: 'WORK-20260513-154', product: 'Red Bull Energy Drink, 12 Fl Oz 2',qty: '99.841 crate (100 item)',status:'in-progress',statusText:'In Progress', due: 'May 27, 2026', cust: 'Aggarwal Sweets', csub: 'SO-MRB-260513-00165', created: 'May 13, 2026' },
+      { num: 'WORK-20260513-153', product: 'Crispy Baby Bread',                qty: '2 lb',               status: 'in-progress', statusText: 'In Progress', due: '—',            cust: '—',               csub: '',                    created: 'May 13, 2026' },
+      { num: 'WORK-20260513-152', product: 'Red Bull Energy Drink, 12 Fl Oz 2',qty: '100 oz',             status: 'scheduled',   statusText: 'Scheduled',   due: 'May 13, 2026', cust: 'Dunden Toffee',   csub: '',                    created: 'May 13, 2026' },
+      { num: 'WORK-20260513-151', product: 'milk choclate12',                  qty: '10 kg',              status: 'in-progress', statusText: 'In Progress', due: '—',            cust: '—',               csub: '',                    created: 'May 13, 2026' },
+    ];
+
+    /* ── Toast components (DS08) ── */
+    function DS08Toast({ iconEl, title, description, onClose, actions }) {
+      return (
+        <div className="kc-ds-toast">
+          <div className="kc-ds-toast-inner">
+            <div className="kc-ds-toast-icon-wrap">{iconEl}</div>
+            <div className="kc-ds-toast-body">
+              <div className="kc-ds-toast-title">{title}</div>
+              {description && <div className="kc-ds-toast-desc">{description}</div>}
+              {actions && <div className="kc-ds-toast-actions">{actions}</div>}
+            </div>
+            <button className="kc-ds-toast-close" onClick={onClose} aria-label="Dismiss">
+              <IcoClose size={14} />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* Preparing — auto-dismisses after 2.5s */
+    function ToastPreparing({ filename, onClose, autoDismiss = true }) {
+      const [phase, setPhase] = useState('in');
+
+      useEffect(() => {
+        if (!autoDismiss) return;
+        const t1 = setTimeout(() => setPhase('out'), 2500);
+        return () => clearTimeout(t1);
+      }, [autoDismiss]);
+
+      useEffect(() => {
+        if (phase !== 'out') return;
+        const t2 = setTimeout(() => { setPhase('gone'); onClose && onClose(); }, 380);
+        return () => clearTimeout(t2);
+      }, [phase]);
+
+      if (phase === 'gone') return null;
+
+      return (
+        <div style={{
+          opacity: phase === 'out' ? 0 : 1,
+          transform: phase === 'out' ? 'translateY(-6px) scale(0.97)' : 'none',
+          transition: 'opacity 0.35s ease, transform 0.35s ease',
+        }}>
+          <DS08Toast
+            iconEl={<IcoDownload size={26} stroke="#374151" />}
+            title="Preparing Export"
+            description={filename}
+            onClose={onClose}
+          />
+        </div>
+      );
+    }
+
+    /* Ready — Download + Dismiss */
+    function ToastReady({ filename, onDownload, onDismiss }) {
+      return (
+        <DS08Toast
+          iconEl={<IcoCircleCheck size={28} />}
+          title="Export is Ready"
+          description={filename}
+          onClose={onDismiss}
+          actions={
+            <>
+              <button className="kc-cta" style={{ height: 30, fontSize: 13, padding: '0 12px', gap: 6 }} onClick={onDownload}>
+                <IcoDownload size={13} /> Download
+              </button>
+              <button className="kc-btn" style={{ height: 30, fontSize: 13, padding: '0 10px' }} onClick={onDismiss}>
+                Dismiss
+              </button>
+            </>
+          }
+        />
+      );
+    }
+
+    /* Education — shown after dismissing the ready toast */
+    function ToastEducation({ onClose, onDontShow }) {
+      return (
+        <DS08Toast
+          iconEl={<IcoBell size={24} stroke="#000" />}
+          title="Find it in Notifications"
+          description="Your export remains available for download in the Notifications Center (bell icon, top-right)."
+          onClose={onClose}
+          actions={
+            onDontShow && (
+              <button className="kc-btn" style={{ height: 30, fontSize: 13, padding: '0 10px' }} onClick={onDontShow}>
+                Don't show this again
+              </button>
+            )
+          }
+        />
+      );
+    }
+
+    /* ── macOS Save Sheet ── */
+    function MacSaveDialog({ filename, onSave, onCancel }) {
+      const [name, setName] = useState(filename);
+      const inputRef = useRef(null);
+
+      useEffect(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        el.focus();
+        const dot = name.lastIndexOf('.');
+        if (dot > 0) el.setSelectionRange(0, dot);
+        else el.select();
+      }, []);
+
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.key === 'Escape') onCancel && onCancel();
+          if (e.key === 'Enter') { e.preventDefault(); onSave && onSave(name); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [name, onSave, onCancel]);
+
+      return (
+        <div className="kc-mac-backdrop" onClick={onCancel}>
+          <div className="kc-mac-sheet" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+            <div className="kc-mac-titlebar">
+              <div className="kc-mac-lights"><span /><span /><span /></div>
+              <div className="kc-mac-title">Save</div>
+              <div />
+            </div>
+            <div className="kc-mac-finder">
+              <div className="kc-mac-sidebar">
+                <div className="kc-mac-sb-heading">Favorites</div>
+                <div className="kc-mac-sb-item"><span className="kc-mac-sb-glyph purple" />AirDrop</div>
+                <div className="kc-mac-sb-item"><span className="kc-mac-sb-glyph gray" />Recents</div>
+                <div className="kc-mac-sb-item"><span className="kc-mac-sb-glyph" />Desktop</div>
+                <div className="kc-mac-sb-item"><span className="kc-mac-sb-glyph" />Documents</div>
+                <div className="kc-mac-sb-item is-active"><span className="kc-mac-sb-glyph" />Downloads</div>
+                <div className="kc-mac-sb-heading">iCloud</div>
+                <div className="kc-mac-sb-item"><span className="kc-mac-sb-glyph red" />iCloud Drive</div>
+              </div>
+              <div className="kc-mac-filearea">
+                <div className="kc-mac-filerow">
+                  <span className="kc-mac-folder-icon" />
+                  <span>keychain-exports</span>
+                  <span>Today, 9:14 AM</span>
+                </div>
+                <div className="kc-mac-filerow is-muted">
+                  <span className="kc-mac-folder-icon" />
+                  <span>work-orders-May-14-2026.csv</span>
+                  <span>Yesterday</span>
+                </div>
+                <div className="kc-mac-filerow is-muted">
+                  <span className="kc-mac-folder-icon" />
+                  <span>sales-orders-May-13-2026.csv</span>
+                  <span>May 13, 2026</span>
+                </div>
+              </div>
+            </div>
+            <div className="kc-mac-body">
+              <div className="kc-mac-row">
+                <label className="kc-mac-label" htmlFor="save-name">Save As:</label>
+                <input ref={inputRef} id="save-name" className="kc-mac-input" value={name} onChange={e => setName(e.target.value)} />
+              </div>
+              <div className="kc-mac-row">
+                <span className="kc-mac-label">Tags:</span>
+                <input className="kc-mac-input" placeholder="" />
+              </div>
+              <div className="kc-mac-row">
+                <span className="kc-mac-label">Where:</span>
+                <span className="kc-mac-select">
+                  <span className="kc-mac-folder">
+                    <span className="kc-mac-folder-icon" style={{ width: 16, height: 12 }} />
+                    <span>Downloads</span>
+                  </span>
+                  <span className="kc-mac-chev">▾</span>
+                </span>
+              </div>
+              <div className="kc-mac-row">
+                <span className="kc-mac-label">Format:</span>
+                <span className="kc-mac-select">
+                  <span>CSV (Comma-separated)</span>
+                  <span className="kc-mac-chev">▾</span>
+                </span>
+              </div>
+            </div>
+            <div className="kc-mac-footer">
+              <button className="kc-mac-btn" onClick={onCancel}>Cancel</button>
+              <button className="kc-mac-btn is-default" onClick={() => onSave && onSave(name)}>Save</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ── Page in context (with table) ── */
+    function PageInContext({ btnLoading, toasts, saveDialog, onExport }) {
+      return (
+        <div className="kc-page" style={{ position: 'relative' }}>
+          {/* Header */}
+          <div className="kc-page-head">
+            <div className="kc-page-title">Work Orders</div>
+            <div className="kc-page-actions">
+              <button className="kc-btn-outline"><IcoPlus size={16} /><span>Work Order</span><IcoChev size={14} /></button>
+              <button className="kc-btn-primary"><IcoPlus size={16} /><span>Sales Order</span><IcoChev size={14} /></button>
+            </div>
+          </div>
+
+          {/* Toolbar */}
+          <div className="kc-toolbar">
+            <div className="kc-search">
+              <IcoSearch size={16} />
+              <span>Search work orders…</span>
+            </div>
+            <div className="kc-toolbar-right">
+              <div className="kc-sort">
+                <span>Sort by:</span>
+                <div className="kc-sort-select">
+                  <span>Created At</span>
+                  <IcoChev size={14} />
+                </div>
+                <button className="kc-icon-btn" aria-label="Sort direction" style={{ width: 36, height: 36 }}>
+                  <IcoSwap size={15} />
+                </button>
+              </div>
+              <button className="kc-btn"><IcoFilter size={16} /><span>Filters</span></button>
+              <button className="kc-btn"><IcoColumns size={16} /><span>Columns</span></button>
+
+              {/* Export button */}
+              <button
+                className="kc-export-btn"
+                onClick={!btnLoading ? onExport : undefined}
+                disabled={btnLoading}
+              >
+                {btnLoading
+                  ? <><span className="kc-spinner" /><span>Export</span></>
+                  : <><IcoDownload size={16} /><span>Export</span></>}
+              </button>
+            </div>
+          </div>
+
+          {/* Table */}
+          <table className="kc-table">
+            <thead>
+              <tr>
+                <th style={{ width: '20%' }}>Order Number</th>
+                <th style={{ width: '24%' }}>Product / Quantity</th>
+                <th style={{ width: '14%' }}>Status</th>
+                <th style={{ width: '12%' }}>Due Date</th>
+                <th style={{ width: '18%' }}>Customer / Sales Order</th>
+                <th style={{ width: '12%' }}>Created At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map(r => (
+                <tr key={r.num}>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: 13 }}>{r.num}</td>
+                  <td><div>{r.product}</div><div className="kc-cell-sub">{r.qty}</div></td>
+                  <td><span className={`kc-statuspill ${r.status}`}><span className="dot" />{r.statusText}</span></td>
+                  <td className={r.due === '—' ? 'muted' : ''}>{r.due}</td>
+                  <td className={r.cust === '—' ? 'muted' : ''}>
+                    <div>{r.cust}</div>
+                    {r.csub && <div className="kc-cell-sub">{r.csub}</div>}
+                  </td>
+                  <td>{r.created}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Toast stack */}
+          {toasts && toasts.length > 0 && (
+            <div className="kc-toast-stack">{toasts}</div>
+          )}
+
+          {saveDialog}
+        </div>
+      );
+    }
+
+    /* ── Interactive demo — state machine ──
+       idle → btnLoading (1s) → preparing toast (auto-dismisses 2.5s) →
+       waiting (3s) → ready toast → download → saving (Mac dialog) → done (1.5s) → idle
+       ready → dismiss → dismissed (education toast 5s) → idle
+    */
+    function InteractiveDemoV5() {
+      const [phase, setPhase] = useState('idle');
+      const [suppressEducation, setSuppressEducation] = useState(false);
+      const [filename, setFilename] = useState('work-orders-May-15-2026.csv');
+      const timerRef = useRef(null);
+
+      const handleExport = () => {
+        if (phase !== 'idle') return;
+        setPhase('btnLoading');
+        timerRef.current = setTimeout(() => setPhase('preparing'), 1000);
+      };
+
+      // Called when preparing toast finishes its auto-dismiss animation
+      const handlePreparingClose = () => {
+        setPhase('waiting');
+        timerRef.current = setTimeout(() => setPhase('ready'), 3000);
+      };
+
+      const handleDownload = () => {
+        clearTimeout(timerRef.current);
+        setPhase('saving');
+      };
+
+      const confirmSave = (name) => {
+        setFilename(name);
+        setPhase('done');
+        setTimeout(() => setPhase('idle'), 1500);
+      };
+
+      const cancelSave = () => setPhase('ready');
+
+      const handleDismiss = () => {
+        clearTimeout(timerRef.current);
+        if (suppressEducation) { setPhase('idle'); return; }
+        setPhase('dismissed');
+        setTimeout(() => setPhase('idle'), 5000);
+      };
+
+      const handleDontShow = () => {
+        setSuppressEducation(true);
+        setPhase('idle');
+      };
+
+      const toast = {
+        btnLoading: null,
+        preparing:  <ToastPreparing key="prep" filename={filename} onClose={handlePreparingClose} />,
+        waiting:    null,
+        ready:      <ToastReady key="ready" filename={filename} onDownload={handleDownload} onDismiss={handleDismiss} />,
+        saving:     null,
+        dismissed:  <ToastEducation key="edu" onClose={() => setPhase('idle')} onDontShow={handleDontShow} />,
+        done:       null,
+        idle:       null,
+      }[phase];
+
+      return (
+        <PageInContext
+          btnLoading={phase === 'btnLoading'}
+          toasts={toast ? [toast] : []}
+          saveDialog={phase === 'saving' ? (
+            <MacSaveDialog filename={filename} onSave={confirmSave} onCancel={cancelSave} />
+          ) : null}
+          onExport={handleExport}
+        />
+      );
+    }
+
+    /* ── App ── */
+    function App() {
+      const today = 'May-15-2026';
+      const filename = `work-orders-${today}.csv`;
+
+      return (
+        <div className="dc-canvas">
+          <div className="dc-canvas-header">
+            <div className="dc-canvas-title">Modules data export</div>
+          </div>
+
+          {/* Live interactive prototype */}
+          <div className="dc-artboard">
+            <div className="dc-artboard-label">Live · click Export to start the flow</div>
+            <div className="dc-artboard-frame" style={{ width: 1280 }}>
+              <InteractiveDemoV5 />
+            </div>
+          </div>
+
+          {/* Stacked toasts — in page context */}
+          <div className="dc-artboard">
+            <div className="dc-artboard-label">Stacked toasts — in page context</div>
+            <div className="dc-artboard-frame" style={{ width: 1280 }}>
+              <PageInContext
+                btnLoading={false}
+                toasts={[
+                  <ToastReady key="wo" filename="work-orders-May-15-2026.csv" onDownload={() => {}} onDismiss={() => {}} />,
+                  <ToastReady key="so" filename="sales-orders-May-15-2026.csv" onDownload={() => {}} onDismiss={() => {}} />,
+                  <ToastReady key="bills" filename="bills-May-15-2026.csv" onDownload={() => {}} onDismiss={() => {}} />,
+                ]}
+                saveDialog={null}
+                onExport={() => {}}
+              />
+            </div>
+          </div>
+
+          {/* All toast states — static reference */}
+          <div className="dc-artboard">
+            <div className="dc-artboard-label">All toast states — static reference</div>
+            <div style={{
+              background: 'var(--gray-50)', borderRadius: 12, padding: 40,
+              display: 'flex', gap: 32, alignItems: 'flex-start', flexWrap: 'wrap',
+            }}>
+              <div className="toast-strip-item">
+                <span className="toast-strip-label">Preparing</span>
+                <ToastPreparing autoDismiss={false} filename={filename} onClose={() => {}} />
+              </div>
+              <div className="toast-strip-item">
+                <span className="toast-strip-label">Ready</span>
+                <ToastReady filename={filename} onDownload={() => {}} onDismiss={() => {}} />
+              </div>
+              <div className="toast-strip-item">
+                <span className="toast-strip-label">Notification</span>
+                <ToastEducation onClose={() => {}} onDontShow={() => {}} />
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
